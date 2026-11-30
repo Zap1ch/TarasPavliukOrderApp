@@ -5,9 +5,11 @@ using Api.Errors;
 using Api.Validation;
 using Core;
 using Core.Abstractions;
-using Core.Storage;
 using FluentValidation;
+using Infrastructure;
+using Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,8 +29,9 @@ if (!Path.IsPathRooted(dbConnection.DataSource))
 
 Directory.CreateDirectory(Path.GetDirectoryName(dbConnection.DataSource)!);   // створити data, якщо немає
 
-// Сховище: одне на весь застосунок, 20 стартових замовлень
-builder.Services.AddSingleton<IOrderStore>(_ => new InMemoryOrderStore(SampleData.Orders()));
+// Лаба 11: SQLite через EF Core; контекст і сховище — Scoped, свої на кожен HTTP-запит
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(dbConnection.ConnectionString));
+builder.Services.AddScoped<IOrderStore, EfOrderStore>();
 
 // Кирилиця в JSON без \u-кодів
 builder.Services.ConfigureHttpJsonOptions(o =>
