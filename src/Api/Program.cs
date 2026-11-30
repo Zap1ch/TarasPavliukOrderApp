@@ -3,7 +3,6 @@ using Api.Contracts;
 using Api.Endpoints;
 using Api.Errors;
 using Api.Validation;
-using Core;
 using Core.Abstractions;
 using FluentValidation;
 using Infrastructure;
@@ -40,6 +39,13 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 var app = builder.Build();
 
 app.Logger.LogInformation("SQLite database file: {DbPath}", dbConnection.DataSource);
+
+// Лаба 11: у Development міграції застосовуються при запуску; у Production — командою dotnet ef database update
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
 
 // Винятки -> ProblemDetails без stack trace: кривий JSON -> 400, решта -> 500
 app.UseExceptionHandler(new ExceptionHandlerOptions

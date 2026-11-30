@@ -820,6 +820,7 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 dotnet ef migrations list --project src/Infrastructure --startup-project src/Api
 sqlite3 src/Api/data/app.db ".tables"                       # перевірити таблиці
 ```
+У Development Api при запуску сам застосовує міграції (`Database.Migrate()` у `Program.cs`), тому після `git clone` досить `dotnet run --project src/Api` — база створиться сама. У Production міграції застосовуються лише командою `dotnet ef database update`.
 
 ### Як скинути базу
 Спершу зупинити Api (Ctrl+C), потім:
@@ -832,6 +833,7 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 rm -f src/Api/data/app.db src/Api/data/app.db-shm src/Api/data/app.db-wal
 dotnet ef database update --project src/Infrastructure --startup-project src/Api
 ```
+У Development замість `database update` можна просто запустити Api — міграції застосуються при старті.
 
 ### Примітки
 - Дані зберігаються між запусками: POST → Ctrl+C → `dotnet run --project src/Api` → GET `/api/orders` — замовлення на місці.
