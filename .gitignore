@@ -481,3 +481,8 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 data/import-big.json
+
+# Лаба 11: файл бази SQLite і службові файли WAL не комітимо — база відтворюється з міграцій
+*.db
+*.db-shm
+*.db-wal

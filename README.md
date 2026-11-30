@@ -779,3 +779,60 @@ dotnet test tests/Api.Tests   # лише інтеграційні
 2. **DomainException → 409** — `DomainExceptionHandler` (`IExceptionHandler`, реєстрація `AddExceptionHandler`) ловить лише `DomainException` і повертає 409 ProblemDetails з текстом винятку в `detail`; інші винятки, як і раніше, дають 500. Демонстрація — `POST /api/orders/{id}/confirm` і `/cancel`.
 3. **FluentValidation** — правила з колишнього `TryValidate` перенесено в `SaveOrderRequestValidator`; `ValidationFilter<T>` викликає валідатор до обробника через `AddEndpointFilter` і при помилках повертає 400 ValidationProblem. Ключі й тексти помилок не змінилися.
 4. **Інтеграційні тести** — `tests/Api.Tests` (`Microsoft.AspNetCore.Mvc.Testing` версії `10.*`, бо 11.x лише для net11.0): POST → 201 + `Location`, GET за `Location` → 200; некоректний POST → 400.
+
+## Лабораторна робота 11 — EF Core + SQLite: міграції, зв'язок 1:N, заміна файлового сховища
+
+### Що додано
+- `src/Infrastructure` — новий проєкт з EF Core і SQLite:
+  - `Persistence/OrderRow.cs`, `Persistence/OrderLineRow.cs` — моделі таблиць, зв'язок 1:N;
+  - `Persistence/AppDbContext.cs` — контекст і Fluent API (ключі, довжини, зовнішній ключ, каскад, унікальний індекс);
+  - `EfOrderStore.cs` — реалізація `IOrderStore` (читання `AsNoTracking`, запис `SaveChanges`, `OrderRow` → `Order` через `Order.Create` і `AddLine`);
+  - `Migrations/` — міграція `InitialCreate` і знімок моделі.
+- Api реєструє `AppDbContext` і `EfOrderStore` як Scoped. Маршрути, DTO і формат JSON лаби 10 не змінилися.
+- Залежності: Core — без EF Core; Infrastructure → Core; Api → Core, Infrastructure; Cli → Core.
+
+### База даних
+- Файл `src/Api/data/app.db` — шлях рахується від папки Api (`ContentRootPath`), а не від папки запуску.
+- Таблиці:
+  - `Orders` — номер (рядковий ключ, без урахування регістру), покупець, статус, дата створення;
+  - `OrderLines` — рядки замовлення, зовнішній ключ `OrderId` з `ON DELETE CASCADE`, унікальний індекс `OrderId` + `ProductId`;
+  - `__EFMigrationsHistory` — застосовані міграції.
+- Сума замовлення в базі не зберігається, вона рахується з рядків.
+- `*.db`, `*.db-shm`, `*.db-wal` — у `.gitignore`. База відтворюється з міграцій.
+- На відміну від лаби 10, стартових 20 замовлень немає: база починається порожньою, тож приклади з `O-001` працюють лише після створення замовлень через POST.
+
+### Рядок підключення
+Ключ `ConnectionStrings:AppDb` у `src/Api/appsettings.json`:
+```json
+"ConnectionStrings": { "AppDb": "Data Source=data/app.db" }
+```
+Перевизначення змінною середовища (Git Bash):
+```bash
+ConnectionStrings__AppDb="Data Source=data/other.db" dotnet run --project src/Api
+```
+При запуску Api пише в журнал повний шлях до бази: `SQLite database file: ...`.
+
+### Міграції
+```bash
+dotnet tool install --global dotnet-ef --version "10.*"    # один раз на комп'ютер
+dotnet ef migrations add <Назва> --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+dotnet ef migrations list --project src/Infrastructure --startup-project src/Api
+sqlite3 src/Api/data/app.db ".tables"                       # перевірити таблиці
+```
+
+### Як скинути базу
+Спершу зупинити Api (Ctrl+C), потім:
+```bash
+dotnet ef database drop --force --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+```
+Або видалити файли бази і застосувати міграції заново:
+```bash
+rm -f src/Api/data/app.db src/Api/data/app.db-shm src/Api/data/app.db-wal
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+```
+
+### Примітки
+- Дані зберігаються між запусками: POST → Ctrl+C → `dotnet run --project src/Api` → GET `/api/orders` — замовлення на місці.
+- SQLite зберігає `decimal` як `TEXT`, тому після читання з бази ціни в JSON мають вигляд `1200.0`. Значення і тип поля ті самі.
