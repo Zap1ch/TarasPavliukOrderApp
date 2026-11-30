@@ -7,51 +7,51 @@ using Core;
 using Core.Abstractions;
 using Core.Storage;
 using FluentValidation;
+using Microsoft.Data.Sqlite;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Генерація документа OpenAPI (опис усіх маршрутів).
 builder.Services.AddOpenApi();
-
-// Формат помилок RFC 9457: усі помилки — коротке JSON ProblemDetails.
-builder.Services.AddProblemDetails();
-
-// Окремий обробник: DomainException (порушене бізнес-правило) -> 409 Conflict.
-builder.Services.AddExceptionHandler<DomainExceptionHandler>();
-
-// Валідатор FluentValidation для тіла POST/PUT (його бере ValidationFilter).
+builder.Services.AddProblemDetails();                             // помилки у форматі ProblemDetails (RFC 9457)
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();   // DomainException -> 409
 builder.Services.AddScoped<IValidator<SaveOrderRequest>, SaveOrderRequestValidator>();
 
-// Сховище в DI: одне на весь застосунок, стартові дані — 20 замовлень із SampleData.
+// Лаба 11: рядок підключення ConnectionStrings:AppDb; відносний шлях — від папки застосунку
+var rawConnection = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=data/app.db";
+var dbConnection = new SqliteConnectionStringBuilder(rawConnection);
+
+if (!Path.IsPathRooted(dbConnection.DataSource))
+    dbConnection.DataSource = Path.GetFullPath(
+        Path.Combine(builder.Environment.ContentRootPath, dbConnection.DataSource));
+
+Directory.CreateDirectory(Path.GetDirectoryName(dbConnection.DataSource)!);   // створити data, якщо немає
+
+// Сховище: одне на весь застосунок, 20 стартових замовлень
 builder.Services.AddSingleton<IOrderStore>(_ => new InMemoryOrderStore(SampleData.Orders()));
 
-// Кирилиця у відповідях як є, а не \u041A...
+// Кирилиця в JSON без \u-кодів
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping);
 
 var app = builder.Build();
 
-// Будь-який виняток -> ProblemDetails без stack trace.
-// DomainException забирає DomainExceptionHandler (409).
-// Тіло, яке не розібралося (BadHttpRequestException), лишається 400, решта — 500.
+app.Logger.LogInformation("SQLite database file: {DbPath}", dbConnection.DataSource);
+
+// Винятки -> ProblemDetails без stack trace: кривий JSON -> 400, решта -> 500
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = ex => ex is BadHttpRequestException bad
         ? bad.StatusCode
         : StatusCodes.Status500InternalServerError
 });
+app.UseStatusCodePages();   // тіло ProblemDetails і для порожніх 404/405
 
-// Порожні 404/405 теж отримують тіло ProblemDetails.
-app.UseStatusCodePages();
-
-// Документація, Scalar і тестова аварія — лише в Development.
+// Документація і тестова аварія — лише в Development
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();               // /openapi/v1.json
     app.MapScalarApiReference();    // /scalar/v1
-
-    // Лише для перевірки: навмисний виняток, щоб побачити 500 без stack trace.
     app.MapGet("/debug/throw", () => { throw new InvalidOperationException("Тестова аварія"); });
 }
 
