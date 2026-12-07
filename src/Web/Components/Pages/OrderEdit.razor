@@ -1,0 +1,136 @@
+@page "/orders/new"
+@page "/orders/{Id}"
+@inject OrdersApiClient Api
+@inject NavigationManager Nav
+
+<h1>@(IsNew ? "Нове замовлення" : $"Замовлення {Id}")</h1>
+
+@if (loading)
+{
+    <p>Завантаження…</p>
+}
+else if (notFound)
+{
+    <p class="text-danger">Замовлення @Id не знайдено.</p>
+    <a href="/orders">До списку</a>
+}
+else
+{
+    <EditForm Model="model" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+
+        @if (message is not null)
+        {
+            <p class="text-danger">@message</p>
+        }
+
+        <div class="mb-3">
+            <label>Покупець</label>
+            <InputText class="form-control" @bind-Value="model.Customer" />
+            <ValidationMessage For="() => model.Customer" />
+            @foreach (var e in ErrorsFor("Customer"))
+            {
+                <div class="text-danger">@e</div>
+            }
+        </div>
+
+        <h5>Рядки</h5>
+        <ValidationMessage For="() => model.Lines" />
+        @foreach (var e in ErrorsFor("Lines"))
+        {
+            <div class="text-danger">@e</div>
+        }
+
+        @for (var i = 0; i < model.Lines.Count; i++)
+        {
+            var index = i;   // копія для лямбди кнопки
+            var line = model.Lines[i];
+            <div class="row mb-1">
+                <div class="col"><InputText class="form-control" placeholder="Код товару" @bind-Value="line.ProductId" /></div>
+                <div class="col"><InputText class="form-control" placeholder="Назва" @bind-Value="line.ProductName" /></div>
+                <div class="col"><InputNumber class="form-control" placeholder="Ціна" @bind-Value="line.Price" /></div>
+                <div class="col"><InputNumber class="form-control" placeholder="Кількість" @bind-Value="line.Quantity" /></div>
+                <div class="col-auto"><button type="button" class="btn btn-outline-danger" @onclick="() => RemoveLine(index)">✕</button></div>
+            </div>
+            @foreach (var e in LineErrors(index))
+            {
+                <div class="text-danger">@e</div>
+            }
+        }
+
+        <button type="button" class="btn btn-outline-secondary mt-2" @onclick="AddLine">Додати рядок</button>
+
+        <div class="mt-3">
+            <button type="submit" class="btn btn-primary">Зберегти</button>
+            <a href="/orders">Скасувати</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private OrderModel model = new();
+    private bool loading;
+    private bool notFound;
+    private string? message;                        // 404 / 409 / Api недоступний
+    private Dictionary<string, string[]>? errors;   // помилки полів з 400
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+
+    // Не OnInitializedAsync: той самий компонент для /orders/new і /orders/{Id}, змінюється лише параметр
+    protected override async Task OnParametersSetAsync()
+    {
+        message = null;
+        errors = null;
+        notFound = false;
+
+        if (IsNew)
+        {
+            model = new OrderModel { Lines = [new OrderLineModel { Quantity = 1 }] };
+            return;
+        }
+
+        loading = true;
+        try
+        {
+            var found = await Api.FindAsync(Id!);
+            if (found is null)
+                notFound = true;
+            else
+                model = found;
+        }
+        catch (HttpRequestException)
+        {
+            message = "Api недоступний. Перевірте, чи запущено src/Api.";
+        }
+        loading = false;
+    }
+
+    private void AddLine() => model.Lines.Add(new OrderLineModel { Quantity = 1 });
+
+    private void RemoveLine(int index) => model.Lines.RemoveAt(index);
+
+    // без id — POST, з id — PUT
+    private async Task SaveAsync()
+    {
+        var result = IsNew ? await Api.CreateAsync(model) : await Api.UpdateAsync(model);
+
+        if (result.Ok)
+        {
+            Nav.NavigateTo("/orders");
+            return;
+        }
+
+        message = result.Message;
+        errors = result.Errors;
+    }
+
+    // помилки одного поля: "Customer", "Lines"
+    private string[] ErrorsFor(string key) =>
+        errors is not null && errors.TryGetValue(key, out var list) ? list : [];
+
+    // усі помилки одного рядка: "Lines[0].ProductId", "Lines[0].Price"…
+    private IEnumerable<string> LineErrors(int index) =>
+        errors is null ? [] : errors.Where(e => e.Key.StartsWith($"Lines[{index}]")).SelectMany(e => e.Value);
+}
