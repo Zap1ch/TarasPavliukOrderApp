@@ -21,7 +21,19 @@ else
 
         @if (message is not null)
         {
-            <p class="text-danger">@message</p>
+            <div class="text-danger">
+                <p>@message</p>
+                @* 400: перелік усіх полів з помилками *@
+                @if (errors is not null)
+                {
+                    <ul>
+                        @foreach (var e in errors)
+                        {
+                            <li>@e.Key: @string.Join(" ", e.Value)</li>
+                        }
+                    </ul>
+                }
+            </div>
         }
 
         <div class="mb-3">
