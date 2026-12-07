@@ -838,3 +838,15 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 ### Примітки
 - Дані зберігаються між запусками: POST → Ctrl+C → `dotnet run --project src/Api` → GET `/api/orders` — замовлення на місці.
 - SQLite зберігає `decimal` як `TEXT`, тому після читання з бази ціни в JSON мають вигляд `1200.0`. Значення і тип поля ті самі.
+
+## Лабораторна робота 12 — Blazor-клієнт до власного API: перегляд, створення, редагування
+
+### Режим Blazor і де виконується код
+- `src/Web` — Blazor Web App (.NET 10), створений командою:
+  ```bash
+  dotnet new blazor -n Web -o src/Web -f net10.0 --interactivity Server --all-interactive
+  ```
+- Режим — **Interactive Server**, заданий глобально в `Components/App.razor` (`<Routes @rendermode="InteractiveServer" />`), тому на окремих сторінках `@rendermode` не потрібен.
+- Код компонентів (`.razor`) виконується **на сервері**, у процесі Web (порт 5090). Браузер отримує HTML, а кліки й зміни інтерфейсу передаються через постійне з'єднання SignalR (WebSocket `/_blazor`).
+- Запити до Api (порт 5080) робить сервер Web через `HttpClient` — це виклик «сервер → сервер», тому браузерний CORS до нього не застосовується. У режимі WebAssembly той самий код виконувався б у браузері, і Api мав би дозволити origin Web через CORS.
+- Web не посилається на Core та Infrastructure і не має рядка підключення до бази: він знає лише адресу Api, маршрути й формат JSON.
