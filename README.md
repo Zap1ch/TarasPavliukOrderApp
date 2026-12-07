@@ -850,3 +850,42 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 - Код компонентів (`.razor`) виконується **на сервері**, у процесі Web (порт 5090). Браузер отримує HTML, а кліки й зміни інтерфейсу передаються через постійне з'єднання SignalR (WebSocket `/_blazor`).
 - Запити до Api (порт 5080) робить сервер Web через `HttpClient` — це виклик «сервер → сервер», тому браузерний CORS до нього не застосовується. У режимі WebAssembly той самий код виконувався б у браузері, і Api мав би дозволити origin Web через CORS.
 - Web не посилається на Core та Infrastructure і не має рядка підключення до бази: він знає лише адресу Api, маршрути й формат JSON.
+
+### Запуск (два процеси)
+Спершу Api, потім Web — у двох терміналах, з кореня репозиторію:
+```bash
+# Термінал 1 — Api: http://localhost:5080
+dotnet run --project src/Api
+
+# Термінал 2 — Web: http://localhost:5090
+dotnet run --project src/Web
+```
+- Порти зафіксовано в `src/Api/Properties/launchSettings.json` (5080) і `src/Web/Properties/launchSettings.json` (5090). Явно те саме: `--urls http://localhost:5080` / `--urls http://localhost:5090`.
+- Web: http://localhost:5090/orders
+- Api / Scalar: http://localhost:5080/scalar/v1
+- Перед `dotnet test` зупиніть обидва процеси.
+
+### Ключі конфігурації
+| Проєкт | Ключ | Значення | Для чого |
+|---|---|---|---|
+| Web | `Api:BaseUrl` | `http://localhost:5080` | адреса Api для `OrdersApiClient` (`AddHttpClient`) |
+| Api | `Cors:WebOrigin` | `http://localhost:5090` | origin Web у CORS-політиці `web` |
+| Api | `ConnectionStrings:AppDb` | `Data Source=data/app.db` | база SQLite (лаба 11) |
+
+Перевизначення змінними середовища: `Api__BaseUrl`, `Cors__WebOrigin`, `ConnectionStrings__AppDb`.
+
+### Сторінки
+| Сторінка | Маршрут UI | Виклик Api | Коди відповіді |
+|---|---|---|---|
+| Список замовлень | `/orders` | `GET /api/orders?pageSize=100` | 200 |
+| Нове замовлення | `/orders/new` | `POST /api/orders` | 201, 400 |
+| Редагування | `/orders/{id}` | `GET /api/orders/{id}`, `PUT /api/orders/{id}` | 200, 400, 404, 409 |
+
+### Обробка помилок
+- Api не запущений → «Api недоступний. Перевірте, чи запущено src/Api.»
+- 404 (немає такого id) → «Замовлення … не знайдено.»
+- 400 → «Дані не пройшли перевірку.», перелік полів і повідомлення біля полів (ключі `Customer`, `Lines[0].Price` …)
+- 409 (зміна не-чернетки) → пояснення сервера над формою
+
+### Скріншот списку
+![Список замовлень у Web](docs/lab12-orders.png)
