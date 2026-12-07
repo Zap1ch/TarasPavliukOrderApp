@@ -36,6 +36,13 @@ builder.Services.AddScoped<IOrderStore, EfOrderStore>();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping);
 
+// Лаба 12: CORS — браузерні запити дозволено лише з origin Web (Cors:WebOrigin).
+// Потрібно для WASM; Interactive Server звертається до Api з сервера Web, і CORS його не стосується
+var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:5090";
+builder.Services.AddCors(o => o.AddPolicy("web", p => p.WithOrigins(webOrigin)
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
+
 var app = builder.Build();
 
 app.Logger.LogInformation("SQLite database file: {DbPath}", dbConnection.DataSource);
@@ -55,6 +62,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
         : StatusCodes.Status500InternalServerError
 });
 app.UseStatusCodePages();   // тіло ProblemDetails і для порожніх 404/405
+app.UseCors("web");         // Лаба 12: CORS — обов'язково до маршрутів
 
 // Документація і тестова аварія — лише в Development
 if (app.Environment.IsDevelopment())
