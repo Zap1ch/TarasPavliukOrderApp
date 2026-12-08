@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using Api.Contracts;
 using Microsoft.AspNetCore.Mvc.Testing;
+using TarasPavliukOrderApp.Contracts;
 
 namespace Api.Tests;
 

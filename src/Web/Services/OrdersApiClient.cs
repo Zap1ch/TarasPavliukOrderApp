@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using TarasPavliukOrderApp.Contracts;
 using Web.Contracts;
 
 namespace Web.Services;
 
 // Усі запити Web до Api — лише тут. HttpClient з адресою Api:BaseUrl дає AddHttpClient у Program.cs.
+// По мережі — спільні з Api DTO (src/Contracts); сторінки працюють з OrderModel.
 public sealed class OrdersApiClient(HttpClient http)
 {
     // Список замовлень (до 100). Пошук і сортування робить Api — тут лише query-параметри.
@@ -20,8 +22,8 @@ public sealed class OrdersApiClient(HttpClient http)
         if (desc)
             url += "&desc=true";
 
-        var page = await http.GetFromJsonAsync<PagedResult<OrderModel>>(url, ct);
-        return page?.Items ?? [];
+        var page = await http.GetFromJsonAsync<PagedResponse<OrderResponse>>(url, ct);
+        return page?.Items.Select(OrderModel.FromResponse).ToList() ?? [];
     }
 
     // Одне замовлення; 404 -> null ("немає такого", а не виняток).
@@ -32,26 +34,27 @@ public sealed class OrdersApiClient(HttpClient http)
             return null;
 
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<OrderModel>(ct);
+        var dto = await response.Content.ReadFromJsonAsync<OrderResponse>(ct);
+        return dto is null ? null : OrderModel.FromResponse(dto);
     }
 
     public Task<ApiResult> CreateAsync(OrderModel model, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, "api/orders", model, ct);
+        SendAsync(HttpMethod.Post, "api/orders", model.ToRequest(), ct);
 
     public Task<ApiResult> UpdateAsync(OrderModel model, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Put, $"api/orders/{model.Id}", model, ct);
+        SendAsync(HttpMethod.Put, $"api/orders/{model.Id}", model.ToRequest(), ct);
 
     public Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Delete, $"api/orders/{id}", null, ct);
 
     // POST/PUT/DELETE і розбір відповіді: успіх, 400, 404, 409, інші коди, Api недоступний.
-    private async Task<ApiResult> SendAsync(HttpMethod method, string url, OrderModel? model, CancellationToken ct)
+    private async Task<ApiResult> SendAsync(HttpMethod method, string url, SaveOrderRequest? body, CancellationToken ct)
     {
         try
         {
             using var request = new HttpRequestMessage(method, url)
             {
-                Content = model is null ? null : JsonContent.Create(model)   // DELETE — без тіла
+                Content = body is null ? null : JsonContent.Create(body)   // DELETE — без тіла
             };
             using var response = await http.SendAsync(request, ct);
 

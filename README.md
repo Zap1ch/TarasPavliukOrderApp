@@ -884,6 +884,12 @@ dotnet run --project src/Web
 
 Пошук (`search` — номер, покупець або назва товару) і сортування (`sort=id|customer|date|total`, `desc=true`) виконує Api; сторінка лише передає query-параметри.
 
+### Спільні DTO (src/Contracts)
+- `src/Contracts` — бібліотека класів з DTO, які йдуть по мережі: `OrderResponse` (з `OrderLineResponse`, `OrderTotalResponse`), `SaveOrderRequest` (з `SaveOrderLineRequest`), `PagedResponse<T>`; простір імен `TarasPavliukOrderApp.Contracts`.
+- На Contracts посилаються Api і Web; сам Contracts не посилається на Core чи Infrastructure, тож Web і далі не бачить домену й бази.
+- В Api лишаються перетворення `Order → OrderResponse` (`Endpoints/OrderMapping.cs`) і валідатори FluentValidation.
+- У Web лишається модель форми `OrderModel` (змінні властивості, DataAnnotations); перетворення в DTO і назад — `OrderModel.FromResponse` і `ToRequest`.
+
 ### Обробка помилок
 - Api не запущений → «Api недоступний. Перевірте, чи запущено src/Api.»
 - 404 (немає такого id) → «Замовлення … не знайдено.»

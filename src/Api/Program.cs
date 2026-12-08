@@ -1,5 +1,4 @@
 using System.Text.Encodings.Web;
-using Api.Contracts;
 using Api.Endpoints;
 using Api.Errors;
 using Api.Validation;
@@ -10,6 +9,7 @@ using Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using TarasPavliukOrderApp.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
 

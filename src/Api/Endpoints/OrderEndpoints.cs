@@ -1,8 +1,8 @@
-using Api.Contracts;
 using Api.Validation;
 using Core.Abstractions;
 using Core.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
+using TarasPavliukOrderApp.Contracts;
 
 namespace Api.Endpoints;
 
