@@ -841,6 +841,16 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 
 ## Лабораторна робота 12 — Blazor-клієнт до власного API: перегляд, створення, редагування
 
+### Що додано
+- `src/Web` — Blazor Web App (.NET 10, Interactive Server), клієнт до Api:
+  - `Services/OrdersApiClient.cs` — усі запити до Api; типізований `HttpClient` через `AddHttpClient` з адресою `Api:BaseUrl`;
+  - `Contracts/OrderModel.cs`, `Contracts/ApiResult.cs` — модель замовлення для сторінок і результат запису (успіх, повідомлення, помилки полів з 400);
+  - `Components/Pages/Orders.razor` — список `/orders`: таблиця, «Завантаження…», порожній стан, помилка;
+  - `Components/Pages/OrderEdit.razor` — форма `/orders/new` (POST) і `/orders/{id}` (PUT) з динамічними рядками, DataAnnotations і серверними помилками;
+  - пункт «Замовлення» в меню; шаблонні сторінки Counter і Weather прибрано.
+- Api: CORS-політика `web` з origin із `Cors:WebOrigin`, `UseCors("web")` до маршрутів.
+- Залежності: Web звертається до Api лише через HTTP; на Core та Infrastructure не посилається.
+
 ### Режим Blazor і де виконується код
 - `src/Web` — Blazor Web App (.NET 10), створений командою:
   ```bash
@@ -877,18 +887,9 @@ dotnet run --project src/Web
 ### Сторінки
 | Сторінка | Маршрут UI | Виклик Api | Коди відповіді |
 |---|---|---|---|
-| Список замовлень | `/orders` | `GET /api/orders?pageSize=100&search=...&sort=...&desc=true` | 200 |
-| Видалення | `/orders` (кнопка «Видалити») | `DELETE /api/orders/{id}` | 204, 404 |
+| Список замовлень | `/orders` | `GET /api/orders?pageSize=100` | 200 |
 | Нове замовлення | `/orders/new` | `POST /api/orders` | 201, 400 |
 | Редагування | `/orders/{id}` | `GET /api/orders/{id}`, `PUT /api/orders/{id}` | 200, 400, 404, 409 |
-
-Пошук (`search` — номер, покупець або назва товару) і сортування (`sort=id|customer|date|total`, `desc=true`) виконує Api; сторінка лише передає query-параметри.
-
-### Спільні DTO (src/Contracts)
-- `src/Contracts` — бібліотека класів з DTO, які йдуть по мережі: `OrderResponse` (з `OrderLineResponse`, `OrderTotalResponse`), `SaveOrderRequest` (з `SaveOrderLineRequest`), `PagedResponse<T>`; простір імен `TarasPavliukOrderApp.Contracts`.
-- На Contracts посилаються Api і Web; сам Contracts не посилається на Core чи Infrastructure, тож Web і далі не бачить домену й бази.
-- В Api лишаються перетворення `Order → OrderResponse` (`Endpoints/OrderMapping.cs`) і валідатори FluentValidation.
-- У Web лишається модель форми `OrderModel` (змінні властивості, DataAnnotations); перетворення в DTO і назад — `OrderModel.FromResponse` і `ToRequest`.
 
 ### Обробка помилок
 - Api не запущений → «Api недоступний. Перевірте, чи запущено src/Api.»
@@ -898,3 +899,18 @@ dotnet run --project src/Web
 
 ### Скріншот списку
 ![Список замовлень у Web](docs/lab12-orders.png)
+
+### Додаткові завдання
+1. **Видалення з підтвердженням** — кнопка «Видалити» у списку: вікно `confirm` браузера (через `IJSRuntime`), потім `DELETE /api/orders/{id}`. Після 204 рядок прибирається зі списку в пам'яті сторінки, без нового запиту й перезавантаження; помилка (404, Api недоступний) показується над таблицею. Новий виклик: `/orders` (кнопка «Видалити») → `DELETE /api/orders/{id}` → 204, 404.
+2. **Пошук і сортування на боці Api** — `GET /api/orders?search=...&sort=id|customer|date|total&desc=true`. Пошук (з лаби 10) і сортування виконує Api до розбиття на сторінки, з досортуванням за номером; невідоме `sort` → за номером. У Web — поле пошуку, вибір сортування, «за спаданням» і кнопка «Знайти»; сторінка лише передає query-параметри. Список тепер викликає `GET /api/orders?pageSize=100&search=...&sort=...&desc=true`.
+   ```bash
+   curl "http://localhost:5080/api/orders?sort=total&desc=true"
+   curl "http://localhost:5080/api/orders?search=C-10&sort=customer"
+   ```
+3. **Спільний проєкт `src/Contracts`** — DTO `OrderResponse` (з `OrderLineResponse`, `OrderTotalResponse`), `SaveOrderRequest` (з `SaveOrderLineRequest`) і `PagedResponse<T>` перенесено з `src/Api/Contracts` в окремий проєкт `src/Contracts` (простір імен `TarasPavliukOrderApp.Contracts`). На нього посилаються Api і Web, а сам Contracts не посилається на Core чи Infrastructure.
+   - Після цього Web посилається лише на `src/Contracts`; на Core та Infrastructure, як і раніше, не посилається.
+   - В Api лишилися перетворення `Order → OrderResponse` (`Endpoints/OrderMapping.cs`) і валідатори FluentValidation.
+   - У Web лишилася модель форми `OrderModel` (змінні властивості, DataAnnotations) з перетвореннями `FromResponse` і `ToRequest`; свій `PagedResult<T>` прибрано.
+   - Плюси: контракт описаний один раз, розбіжність полів ламає збірку Web, а не дає порожні дані; Web надсилає рівно `SaveOrderRequest`.
+   - Мінуси: Api і Web змінюються й оновлюються разом; спільні типи корисні лише .NET-клієнтам; ризик тягнути в Contracts логіку чи атрибути UI, тому модель форми й перетворення з домену лишилися у своїх проєктах.
+4. **Скасування запитів** — `Orders.razor` і `OrderEdit.razor` реалізують `IDisposable` і мають власний `CancellationTokenSource`; токен іде в `ListAsync` / `FindAsync` і далі в `HttpClient`. Вихід зі сторінки (`Dispose`) або новий пошук скасовує попередній запит. Скасування (`OperationCanceledException`) не показується як помилка, а пишеться в журнал Web: «Завантаження списку скасовано», «Завантаження замовлення … скасовано».
