@@ -1,6 +1,8 @@
 @page "/orders"
+@implements IDisposable
 @inject OrdersApiClient Api
 @inject IJSRuntime JS
+@inject ILogger<Orders> Logger
 
 <h1>Замовлення</h1>
 
@@ -66,14 +68,24 @@ else
     private string sort = "id";
     private bool desc;
 
+    private CancellationTokenSource? cts;   // Додаткове 4: скасування поточного запиту
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
+        // Додаткове 4: новий пошук або вихід зі сторінки скасовує попередній запит
+        cts?.Cancel();
+        cts = new CancellationTokenSource();
+
         error = null;
         try
         {
-            orders = await Api.ListAsync(search, sort, desc);
+            orders = await Api.ListAsync(search, sort, desc, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Logger.LogInformation("Завантаження списку скасовано");
         }
         catch (HttpRequestException)
         {
@@ -93,5 +105,12 @@ else
             orders!.Remove(order);   // Blazor сам перемалює таблицю
         else
             message = result.Message;
+    }
+
+    // Blazor викликає Dispose, коли користувач іде зі сторінки
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
     }
 }

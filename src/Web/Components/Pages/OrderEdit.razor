@@ -1,7 +1,9 @@
 @page "/orders/new"
 @page "/orders/{Id}"
+@implements IDisposable
 @inject OrdersApiClient Api
 @inject NavigationManager Nav
+@inject ILogger<OrderEdit> Logger
 
 <h1>@(IsNew ? "Нове замовлення" : $"Замовлення {Id}")</h1>
 
@@ -90,27 +92,40 @@ else
 
     private bool IsNew => string.IsNullOrEmpty(Id);
 
+    private CancellationTokenSource? cts;   // Додаткове 4: скасування поточного завантаження
+
     // Не OnInitializedAsync: той самий компонент для /orders/new і /orders/{Id}, змінюється лише параметр
     protected override async Task OnParametersSetAsync()
     {
+        // Додаткове 4: новий параметр або вихід зі сторінки скасовує попереднє завантаження
+        cts?.Cancel();
+        cts = new CancellationTokenSource();
+
         message = null;
         errors = null;
         notFound = false;
 
         if (IsNew)
         {
+            loading = false;   // попереднє завантаження могло бути скасоване посередині
             model = new OrderModel { Lines = [new OrderLineModel { Quantity = 1 }] };
             return;
         }
 
+        var id = Id!;
         loading = true;
         try
         {
-            var found = await Api.FindAsync(Id!);
+            var found = await Api.FindAsync(id, cts.Token);
             if (found is null)
                 notFound = true;
             else
                 model = found;
+        }
+        catch (OperationCanceledException)
+        {
+            Logger.LogInformation("Завантаження замовлення {Id} скасовано", id);
+            return;   // loading виставить новий виклик
         }
         catch (HttpRequestException)
         {
@@ -145,4 +160,11 @@ else
     // усі помилки одного рядка: "Lines[0].ProductId", "Lines[0].Price"…
     private IEnumerable<string> LineErrors(int index) =>
         errors is null ? [] : errors.Where(e => e.Key.StartsWith($"Lines[{index}]")).SelectMany(e => e.Value);
+
+    // Blazor викликає Dispose, коли користувач іде зі сторінки
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+    }
 }
