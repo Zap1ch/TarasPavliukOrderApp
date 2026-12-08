@@ -6,6 +6,18 @@
 
 <a class="btn btn-primary" href="/orders/new">Додати</a>
 
+<div class="d-flex gap-2 my-2 align-items-center">
+    <input class="form-control" style="max-width:280px" placeholder="Номер, покупець або товар" @bind="search" />
+    <select class="form-select" style="max-width:150px" @bind="sort">
+        <option value="id">Номер</option>
+        <option value="customer">Покупець</option>
+        <option value="date">Дата</option>
+        <option value="total">Сума</option>
+    </select>
+    <label><input type="checkbox" @bind="desc" /> за спаданням</label>
+    <button class="btn btn-secondary" @onclick="LoadAsync">Знайти</button>
+</div>
+
 @if (message is not null)
 {
     <p class="text-danger">@message</p>
@@ -21,7 +33,7 @@ else if (orders is null)
 }
 else if (orders.Count == 0)
 {
-    <p>Замовлень ще немає.</p>
+    <p>@(string.IsNullOrWhiteSpace(search) ? "Замовлень ще немає." : "Нічого не знайдено.")</p>
 }
 else
 {
@@ -49,11 +61,19 @@ else
     private string? error;
     private string? message;   // помилка видалення; таблиця при цьому лишається
 
-    protected override async Task OnInitializedAsync()
+    // Додаткове 2: значення панелі пошуку; фільтрує і сортує Api, сторінка лише передає їх
+    private string? search;
+    private string sort = "id";
+    private bool desc;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        error = null;
         try
         {
-            orders = await Api.ListAsync();
+            orders = await Api.ListAsync(search, sort, desc);
         }
         catch (HttpRequestException)
         {

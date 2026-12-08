@@ -877,9 +877,12 @@ dotnet run --project src/Web
 ### Сторінки
 | Сторінка | Маршрут UI | Виклик Api | Коди відповіді |
 |---|---|---|---|
-| Список замовлень | `/orders` | `GET /api/orders?pageSize=100` | 200 |
+| Список замовлень | `/orders` | `GET /api/orders?pageSize=100&search=...&sort=...&desc=true` | 200 |
+| Видалення | `/orders` (кнопка «Видалити») | `DELETE /api/orders/{id}` | 204, 404 |
 | Нове замовлення | `/orders/new` | `POST /api/orders` | 201, 400 |
 | Редагування | `/orders/{id}` | `GET /api/orders/{id}`, `PUT /api/orders/{id}` | 200, 400, 404, 409 |
+
+Пошук (`search` — номер, покупець або назва товару) і сортування (`sort=id|customer|date|total`, `desc=true`) виконує Api; сторінка лише передає query-параметри.
 
 ### Обробка помилок
 - Api не запущений → «Api недоступний. Перевірте, чи запущено src/Api.»

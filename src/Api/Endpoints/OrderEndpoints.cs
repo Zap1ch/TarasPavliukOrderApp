@@ -13,8 +13,9 @@ public static class OrderEndpoints
     {
         var group = app.MapGroup("/api/orders").WithTags("Orders");
 
-        // GET /api/orders?page=1&pageSize=20&search=... — список сторінками { items, total }.
-        group.MapGet("/", (IOrderStore store, int page = 1, int pageSize = 20, string? search = null) =>
+        // GET /api/orders?page=1&pageSize=20&search=...&sort=total&desc=true — список сторінками { items, total }.
+        group.MapGet("/", (IOrderStore store, int page = 1, int pageSize = 20, string? search = null,
+            string? sort = null, bool desc = false) =>
         {
             // Захист від некоректних значень.
             if (page < 1) page = 1;
@@ -32,8 +33,17 @@ public static class OrderEndpoints
                     o.Lines.Any(l => l.ProductName.Contains(search, StringComparison.OrdinalIgnoreCase)));
             }
 
-            // Сортую за номером, щоб сторінки були стабільні.
-            var filtered = orders.OrderBy(o => o.Id).ToList();
+            // Лаба 12: сортування sort=id|customer|date|total, desc=true — у зворотному порядку; невідоме -> за номером.
+            IOrderedEnumerable<Order> sorted = sort?.ToLowerInvariant() switch
+            {
+                "customer" => desc ? orders.OrderByDescending(o => o.CustomerId) : orders.OrderBy(o => o.CustomerId),
+                "date"     => desc ? orders.OrderByDescending(o => o.CreatedAt) : orders.OrderBy(o => o.CreatedAt),
+                "total"    => desc ? orders.OrderByDescending(o => o.Total) : orders.OrderBy(o => o.Total),
+                _          => desc ? orders.OrderByDescending(o => o.Id) : orders.OrderBy(o => o.Id),
+            };
+
+            // При однакових значеннях — за номером, щоб сторінки були стабільні.
+            var filtered = sorted.ThenBy(o => o.Id).ToList();
 
             // Беру лише потрібну сторінку.
             var items = filtered

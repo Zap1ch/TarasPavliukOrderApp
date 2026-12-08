@@ -7,10 +7,20 @@ namespace Web.Services;
 // Усі запити Web до Api — лише тут. HttpClient з адресою Api:BaseUrl дає AddHttpClient у Program.cs.
 public sealed class OrdersApiClient(HttpClient http)
 {
-    // Список замовлень (до 100). Api недоступний -> HttpRequestException, його ловить сторінка.
-    public async Task<List<OrderModel>> ListAsync(CancellationToken ct = default)
+    // Список замовлень (до 100). Пошук і сортування робить Api — тут лише query-параметри.
+    // Api недоступний -> HttpRequestException, його ловить сторінка.
+    public async Task<List<OrderModel>> ListAsync(string? search = null, string? sort = null, bool desc = false,
+        CancellationToken ct = default)
     {
-        var page = await http.GetFromJsonAsync<PagedResult<OrderModel>>("api/orders?pageSize=100", ct);
+        var url = "api/orders?pageSize=100";
+        if (!string.IsNullOrWhiteSpace(search))
+            url += "&search=" + Uri.EscapeDataString(search.Trim());
+        if (!string.IsNullOrEmpty(sort))
+            url += "&sort=" + sort;
+        if (desc)
+            url += "&desc=true";
+
+        var page = await http.GetFromJsonAsync<PagedResult<OrderModel>>(url, ct);
         return page?.Items ?? [];
     }
 
