@@ -31,12 +31,18 @@ public sealed class OrdersApiClient(HttpClient http)
     public Task<ApiResult> UpdateAsync(OrderModel model, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"api/orders/{model.Id}", model, ct);
 
-    // POST/PUT і розбір відповіді: успіх, 400, 404, 409, інші коди, Api недоступний.
-    private async Task<ApiResult> SendAsync(HttpMethod method, string url, OrderModel model, CancellationToken ct)
+    public Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"api/orders/{id}", null, ct);
+
+    // POST/PUT/DELETE і розбір відповіді: успіх, 400, 404, 409, інші коди, Api недоступний.
+    private async Task<ApiResult> SendAsync(HttpMethod method, string url, OrderModel? model, CancellationToken ct)
     {
         try
         {
-            using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(model) };
+            using var request = new HttpRequestMessage(method, url)
+            {
+                Content = model is null ? null : JsonContent.Create(model)   // DELETE — без тіла
+            };
             using var response = await http.SendAsync(request, ct);
 
             if (response.IsSuccessStatusCode)

@@ -1,9 +1,15 @@
 @page "/orders"
 @inject OrdersApiClient Api
+@inject IJSRuntime JS
 
 <h1>Замовлення</h1>
 
 <a class="btn btn-primary" href="/orders/new">Додати</a>
+
+@if (message is not null)
+{
+    <p class="text-danger">@message</p>
+}
 
 @if (error is not null)
 {
@@ -29,7 +35,10 @@ else
                 <td>@order.CreatedAt.ToLocalTime()</td>
                 <td>@order.Status</td>
                 <td>@order.Total</td>
-                <td><a href="@($"/orders/{order.Id}")">Редагувати</a></td>
+                <td>
+                    <a href="@($"/orders/{order.Id}")">Редагувати</a>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(order)">Видалити</button>
+                </td>
             </tr>
         }
     </table>
@@ -38,6 +47,7 @@ else
 @code {
     private List<OrderModel>? orders;   // null — ще завантажуємо
     private string? error;
+    private string? message;   // помилка видалення; таблиця при цьому лишається
 
     protected override async Task OnInitializedAsync()
     {
@@ -49,5 +59,19 @@ else
         {
             error = "Api недоступний. Перевірте, чи запущено src/Api.";
         }
+    }
+
+    // Додаткове 1: підтвердження -> DELETE -> прибрати рядок зі списку без перезавантаження
+    private async Task DeleteAsync(OrderModel order)
+    {
+        message = null;
+        if (!await JS.InvokeAsync<bool>("confirm", $"Видалити замовлення {order.Id} ({order.Customer})?"))
+            return;
+
+        var result = await Api.DeleteAsync(order.Id);
+        if (result.Ok)
+            orders!.Remove(order);   // Blazor сам перемалює таблицю
+        else
+            message = result.Message;
     }
 }
