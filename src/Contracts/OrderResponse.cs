@@ -12,5 +12,5 @@ public sealed record OrderResponse(
     IReadOnlyList<OrderLineResponse> Lines,
     decimal Total);
 
-// Варіант «Замовлення»: відповідь маршруту GET /api/orders/{id}/total.
+// Варіант «Замовлення»: відповідь маршруту GET /api/v1/orders/{id}/total.
 public sealed record OrderTotalResponse(string Id, decimal Total, int LinesCount);

@@ -4,16 +4,16 @@
 GET {{baseUrl}}/health
 
 ### Список усіх замовлень -> 200
-GET {{baseUrl}}/api/orders
+GET {{baseUrl}}/api/v1/orders
 
 ### Неіснуюче замовлення -> 404
-GET {{baseUrl}}/api/orders/O-999
+GET {{baseUrl}}/api/v1/orders/O-999
 
 ### ===== Цикл create-read-update-delete =====
 
 ### 1. CREATE: нове замовлення -> 201 + Location
 # @name createOrder
-POST {{baseUrl}}/api/orders
+POST {{baseUrl}}/api/v1/orders
 Content-Type: application/json
 
 {
@@ -25,13 +25,13 @@ Content-Type: application/json
 }
 
 ### 2. READ: створене замовлення -> 200 (id береться з відповіді POST)
-GET {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}
+GET {{baseUrl}}/api/v1/orders/{{createOrder.response.body.$.id}}
 
 ### 2a. Сума замовлення (варіант «Замовлення») -> 200, total = 2100
-GET {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}/total
+GET {{baseUrl}}/api/v1/orders/{{createOrder.response.body.$.id}}/total
 
 ### 3. UPDATE: повна заміна -> 200, total = 3600
-PUT {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}
+PUT {{baseUrl}}/api/v1/orders/{{createOrder.response.body.$.id}}
 Content-Type: application/json
 
 {
@@ -42,21 +42,21 @@ Content-Type: application/json
 }
 
 ### 4. DELETE -> 204
-DELETE {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}
+DELETE {{baseUrl}}/api/v1/orders/{{createOrder.response.body.$.id}}
 
 ### 5. READ після DELETE -> 404
-GET {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}
+GET {{baseUrl}}/api/v1/orders/{{createOrder.response.body.$.id}}
 
 ### ===== Помилки =====
 
 ### Валідація: порожній покупець і порожні рядки -> 400
-POST {{baseUrl}}/api/orders
+POST {{baseUrl}}/api/v1/orders
 Content-Type: application/json
 
 { "customer": "", "lines": [] }
 
 ### PUT з порожньою назвою товару -> 400
-PUT {{baseUrl}}/api/orders/O-004
+PUT {{baseUrl}}/api/v1/orders/O-004
 Content-Type: application/json
 
 {
@@ -67,7 +67,7 @@ Content-Type: application/json
 }
 
 ### PUT підтвердженого замовлення -> 409
-PUT {{baseUrl}}/api/orders/O-001
+PUT {{baseUrl}}/api/v1/orders/O-001
 Content-Type: application/json
 
 {
@@ -80,34 +80,34 @@ Content-Type: application/json
 ### ===== Додаткове 1: пагінація і пошук =====
 
 ### 1-ша сторінка по 5 (items: 5, total: 20)
-GET {{baseUrl}}/api/orders?page=1&pageSize=5
+GET {{baseUrl}}/api/v1/orders?page=1&pageSize=5
 
 ### 4-та сторінка по 5 (O-016 … O-020)
-GET {{baseUrl}}/api/orders?page=4&pageSize=5
+GET {{baseUrl}}/api/v1/orders?page=4&pageSize=5
 
 ### Пошук за покупцем (O-001, O-002, O-013 — total: 3)
-GET {{baseUrl}}/api/orders?search=C-100
+GET {{baseUrl}}/api/v1/orders?search=C-100
 
 ### Пошук за товаром кирилицею (total: 5)
-GET {{baseUrl}}/api/orders?search=Миша
+GET {{baseUrl}}/api/v1/orders?search=Миша
 
 ### Некоректні значення виправляються (page=1, pageSize=100)
-GET {{baseUrl}}/api/orders?page=0&pageSize=1000
+GET {{baseUrl}}/api/v1/orders?page=0&pageSize=1000
 
 
 ### ===== Додаткове 3: DomainException → 409 =====
 
 ### Підтвердити чернетку O-004 → 200 (status: Confirmed)
-POST {{baseUrl}}/api/orders/O-004/confirm
+POST {{baseUrl}}/api/v1/orders/O-004/confirm
 
 ### Підтвердити ще раз O-004 → 409 (перехід Confirmed → Confirmed недопустимий)
-POST {{baseUrl}}/api/orders/O-004/confirm
+POST {{baseUrl}}/api/v1/orders/O-004/confirm
 
 ### Скасувати вже скасоване O-005 → 409
-POST {{baseUrl}}/api/orders/O-005/cancel
+POST {{baseUrl}}/api/v1/orders/O-005/cancel
 
 ### Скасувати чернетку O-008 → 200 (status: Cancelled)
-POST {{baseUrl}}/api/orders/O-008/cancel
+POST {{baseUrl}}/api/v1/orders/O-008/cancel
 
 ### Неіснуюче замовлення → 404
-POST {{baseUrl}}/api/orders/O-999/confirm
+POST {{baseUrl}}/api/v1/orders/O-999/confirm
