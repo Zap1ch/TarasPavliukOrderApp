@@ -37,9 +37,9 @@ public static class OrderEndpoints
             IOrderedEnumerable<Order> sorted = sort?.ToLowerInvariant() switch
             {
                 "customer" => desc ? orders.OrderByDescending(o => o.CustomerId) : orders.OrderBy(o => o.CustomerId),
-                "date"     => desc ? orders.OrderByDescending(o => o.CreatedAt) : orders.OrderBy(o => o.CreatedAt),
-                "total"    => desc ? orders.OrderByDescending(o => o.Total) : orders.OrderBy(o => o.Total),
-                _          => desc ? orders.OrderByDescending(o => o.Id) : orders.OrderBy(o => o.Id),
+                "date" => desc ? orders.OrderByDescending(o => o.CreatedAt) : orders.OrderBy(o => o.CreatedAt),
+                "total" => desc ? orders.OrderByDescending(o => o.Total) : orders.OrderBy(o => o.Total),
+                _ => desc ? orders.OrderByDescending(o => o.Id) : orders.OrderBy(o => o.Id),
             };
 
             // При однакових значеннях — за номером, щоб сторінки були стабільні.
