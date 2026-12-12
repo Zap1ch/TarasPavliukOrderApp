@@ -2,6 +2,22 @@
 
 Проєкт з дисципліни «Крос-платформне програмування».
 
+## Архітектура
+
+Залежності спрямовані всередину, до Core:
+```
+Core            нічого з наших проєктів не використовує (домен Order, IOrderStore, DomainException)
+Contracts       нічого не використовує (DTO HTTP-контракту: запити і відповіді Api)
+Infrastructure  -> Core                       (EF Core + SQLite: AppDbContext, міграції, EfOrderStore)
+Api             -> Core, Infrastructure, Contracts (Minimal API, мапінг, ProblemDetails, DI)
+Cli             -> Core                       (консоль; сховища в пам'яті та у файлі, БД не читає)
+Web             -> Contracts; до Api лише через HTTP (Blazor)
+Core.Tests      -> Core
+Api.Tests       -> Api
+```
+Міграції: `dotnet ef migrations add <Назва> --project src/Infrastructure --startup-project src/Api`,
+`dotnet ef database update --project src/Infrastructure --startup-project src/Api`.
+
 ## Лабораторна робота 1
 
 ### Предметна область
