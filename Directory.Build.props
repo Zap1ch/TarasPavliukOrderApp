@@ -1,0 +1,9 @@
+<Project>
+  <!-- Лаба 13: спільні налаштування й аналізатори для всіх проєктів рішення -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+  </PropertyGroup>
+</Project>
