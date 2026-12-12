@@ -4,6 +4,8 @@ using Core.Domain;
 using Core.Dto;
 using Core.Services;
 
+namespace Cli;
+
 public static class DomainDemo
 {
     private static readonly JsonSerializerOptions JsonOptions = new()

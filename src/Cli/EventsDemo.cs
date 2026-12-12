@@ -1,6 +1,8 @@
 using Core.Events;
 using Core.Services;
 
+namespace Cli;
+
 // Лаба 6: підписка на події сервісу, лог у консоль і файл, відписка.
 public static class EventsDemo
 {

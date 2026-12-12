@@ -4,13 +4,15 @@ using Core.Domain;
 using Core.Reports;
 using Core.Services;
 
+namespace Cli;
+
 // Лаба 7: команди звітів. Усі запити — у ReportService (Core), тут лише вибір команди і вивід.
 public static class ReportsDemo
 {
     public static void Run(OrderService service, string[] args)
     {
         // Назва звіту — перший аргумент, що починається з "report-" (--file сюди не потрапить).
-        string command = args.FirstOrDefault(a => a.StartsWith("report-")) ?? "report-top";
+        string command = args.FirstOrDefault(a => a.StartsWith("report-", StringComparison.Ordinal)) ?? "report-top";
 
         // З --empty звіти отримують порожній список (перевірка, що нічого не падає).
         IReadOnlyList<Order> items = args.Contains("--empty") ? new List<Order>() : service.All();

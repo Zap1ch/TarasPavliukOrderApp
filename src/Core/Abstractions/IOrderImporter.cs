@@ -10,5 +10,5 @@ public interface IOrderImporter
 
     // Додаткове 1: потоково, по одному замовленню (await foreach).
     // Додаткове 3: progress — відсоток прочитаного файлу (необов'язково).
-    IAsyncEnumerable<Order> StreamAsync(string path, CancellationToken ct = default, IProgress<int>? progress = null);
+    IAsyncEnumerable<Order> StreamAsync(string path, IProgress<int>? progress = null, CancellationToken ct = default);
 }

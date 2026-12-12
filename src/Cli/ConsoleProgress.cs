@@ -1,3 +1,5 @@
+namespace Cli;
+
 // Додаткове 3: підписник прогресу в Cli. Малює смужку щоразу, коли пройдено ще 10%.
 // Не Progress<T>: у консолі він викликає обробник у фоні, і рядки можуть прийти не по порядку.
 public sealed class ConsoleProgress : IProgress<int>

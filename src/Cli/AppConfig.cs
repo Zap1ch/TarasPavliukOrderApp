@@ -2,6 +2,8 @@ using System.Reflection;
 using Core.Configuration;
 using Microsoft.Extensions.Configuration;
 
+namespace Cli;
+
 // Лаба 9: збирає налаштування з усіх джерел. Кожне наступне перекриває попереднє.
 public static class AppConfig
 {

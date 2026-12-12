@@ -14,18 +14,18 @@ public sealed class DomainExceptionHandler : IExceptionHandler
         _problemDetails = problemDetails;
     }
 
-    public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         // інші винятки не мої — повертаю false, їх обробить стандартний обробник (500)
         if (exception is not DomainException)
             return false;
 
-        context.Response.StatusCode = StatusCodes.Status409Conflict;
+        httpContext.Response.StatusCode = StatusCodes.Status409Conflict;
 
         // відповідь у форматі ProblemDetails (application/problem+json)
         return await _problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
-            HttpContext = context,
+            HttpContext = httpContext,
             Exception = exception,
             ProblemDetails = new ProblemDetails
             {

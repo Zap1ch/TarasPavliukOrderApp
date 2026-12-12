@@ -1,9 +1,12 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Core;
 using Core.Dto;
 using Core.Services;
 using Core.Storage;
+
+namespace Cli;
 
 // Лаба 8: асинхронний імпорт замовлень з JSON, скасування через Ctrl+C або тайм-аут.
 public static class ImportDemo
@@ -35,7 +38,7 @@ public static class ImportDemo
         string? timeoutText = ValueAfter(args, "--timeout");
         if (timeoutText is not null)
         {
-            timeout = TimeSpan.FromMilliseconds(int.Parse(timeoutText));
+            timeout = TimeSpan.FromMilliseconds(int.Parse(timeoutText, CultureInfo.InvariantCulture));
             Console.WriteLine($"Тайм-аут: {timeoutText} мс");
         }
 
@@ -53,7 +56,7 @@ public static class ImportDemo
 
         // Сам імпорт як дія з токеном — так її можна загорнути в тайм-аут.
         Func<CancellationToken, Task<int>> import = ct => stream
-            ? service.ImportStreamAsync(new JsonOrderImporter(), path, ct, progress)
+            ? service.ImportStreamAsync(new JsonOrderImporter(), path, progress, ct)
             : service.ImportAsync(new JsonOrderImporter(), path, ct);
 
         var sw = Stopwatch.StartNew();
@@ -103,7 +106,7 @@ public static class ImportDemo
     // Великий файл для демонстрації скасування (за замовчуванням 200 000 замовлень).
     private static async Task<int> GenerateBigAsync(string[] args)
     {
-        int count = int.Parse(ValueAfter(args, "--gen-big") ?? "200000");
+        int count = int.Parse(ValueAfter(args, "--gen-big") ?? "200000", CultureInfo.InvariantCulture);
         string path = Path.Combine("data", "import-big.json");
 
         var dtos = new List<OrderDto>(count);
@@ -132,7 +135,7 @@ public static class ImportDemo
     private static string? ValueAfter(string[] args, string name)
     {
         int i = Array.IndexOf(args, name);
-        if (i >= 0 && i + 1 < args.Length && !args[i + 1].StartsWith("--"))
+        if (i >= 0 && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
             return args[i + 1];
         return null;
     }

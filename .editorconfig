@@ -17,3 +17,18 @@ csharp_style_namespace_declarations = file_scoped:suggestion
 dotnet_sort_system_directives_first = true
 dotnet_diagnostic.CA1001.severity = warning
 dotnet_diagnostic.IDE0005.severity = warning
+
+# Лаба 13: код міграцій згенерований EF Core — аналізатори його не перевіряють
+[src/Infrastructure/Migrations/*.cs]
+generated_code = true
+
+# Лаба 13: у тестах підкреслення в назвах — домовленість xUnit (Метод_Умова_Результат),
+# а масиви-константи в Assert — звичайні тестові дані
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+
+# Лаба 13: LoggerMessage потрібен для частого логування; тут один рядок журналу при старті Api
+[src/Api/Program.cs]
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
