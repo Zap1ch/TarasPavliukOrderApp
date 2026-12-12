@@ -62,7 +62,11 @@ public sealed class OrdersApiClient(HttpClient http)
                 return new ApiResult(true);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new ApiResult(false, "Замовлення не знайдено — можливо, його вже видалили.");
+            {
+                // Лаба 13: пояснення беру з ProblemDetails (detail), свій текст — запасний
+                var problem = await response.Content.ReadFromJsonAsync<ProblemResponse>(ct);
+                return new ApiResult(false, problem?.Detail ?? "Замовлення не знайдено — можливо, його вже видалили.");
+            }
 
             if (response.StatusCode == HttpStatusCode.BadRequest)
             {

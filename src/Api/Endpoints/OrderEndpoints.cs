@@ -56,16 +56,18 @@ public static class OrderEndpoints
         });
 
         // GET /api/orders/{id} — 200 або 404.
-        group.MapGet("/{id}", Results<Ok<OrderResponse>, NotFound> (string id, IOrderStore store) =>
+        group.MapGet("/{id}", Results<Ok<OrderResponse>, ProblemHttpResult> (string id, IOrderStore store) =>
             store.GetById(id) is { } found
                 ? TypedResults.Ok(found.ToResponse())
-                : TypedResults.NotFound());
+                : NotFoundProblem(id))
+        .ProducesProblem(StatusCodes.Status404NotFound);
 
         // GET /api/orders/{id}/total — варіант «Замовлення»: сума і кількість рядків, 200 або 404.
-        group.MapGet("/{id}/total", Results<Ok<OrderTotalResponse>, NotFound> (string id, IOrderStore store) =>
+        group.MapGet("/{id}/total", Results<Ok<OrderTotalResponse>, ProblemHttpResult> (string id, IOrderStore store) =>
             store.GetById(id) is { } found
                 ? TypedResults.Ok(new OrderTotalResponse(found.Id, found.Total, found.Lines.Count))
-                : TypedResults.NotFound());
+                : NotFoundProblem(id))
+        .ProducesProblem(StatusCodes.Status404NotFound);
 
         // POST /api/orders — 201 з адресою нового замовлення.
         // 400 зі списком помилок повертає ValidationFilter (FluentValidation) ще до цього коду.
@@ -81,11 +83,11 @@ public static class OrderEndpoints
 
         // PUT /api/orders/{id} — повна заміна: 200, 404 або 409 (не чернетка), 400 — з ValidationFilter.
         // Дата створення лишається стара.
-        group.MapPut("/{id}", Results<Ok<OrderResponse>, NotFound, ProblemHttpResult> (string id, SaveOrderRequest request, IOrderStore store) =>
+        group.MapPut("/{id}", Results<Ok<OrderResponse>, ProblemHttpResult> (string id, SaveOrderRequest request, IOrderStore store) =>
         {
             var existing = store.GetById(id);
             if (existing is null)
-                return TypedResults.NotFound();
+                return NotFoundProblem(id);
 
             // Правило лаби 4: змінювати рядки можна лише в чернетці -> 409 Conflict, а не 500.
             if (existing.Status != OrderStatus.Draft)
@@ -99,39 +101,48 @@ public static class OrderEndpoints
             return TypedResults.Ok(replacement.ToResponse());
         })
         .AddEndpointFilter<ValidationFilter<SaveOrderRequest>>()
-        .ProducesValidationProblem();
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound);
 
         // POST /api/orders/{id}/confirm — підтвердити: 200 або 404.
         // Статус тут не перевіряю: недопустимий перехід -> Order кидає DomainException -> DomainExceptionHandler дає 409.
-        group.MapPost("/{id}/confirm", Results<Ok<OrderResponse>, NotFound> (string id, IOrderStore store) =>
+        group.MapPost("/{id}/confirm", Results<Ok<OrderResponse>, ProblemHttpResult> (string id, IOrderStore store) =>
         {
             var order = store.GetById(id);
             if (order is null)
-                return TypedResults.NotFound();
+                return NotFoundProblem(id);
 
             order.Confirm();
             store.Update(order);
             return TypedResults.Ok(order.ToResponse());
         })
+        .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
         // POST /api/orders/{id}/cancel — скасувати: 200, 404 або 409 (через DomainException).
-        group.MapPost("/{id}/cancel", Results<Ok<OrderResponse>, NotFound> (string id, IOrderStore store) =>
+        group.MapPost("/{id}/cancel", Results<Ok<OrderResponse>, ProblemHttpResult> (string id, IOrderStore store) =>
         {
             var order = store.GetById(id);
             if (order is null)
-                return TypedResults.NotFound();
+                return NotFoundProblem(id);
 
             order.Cancel();
             store.Update(order);
             return TypedResults.Ok(order.ToResponse());
         })
+        .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
         // DELETE /api/orders/{id} — 204 або 404.
-        group.MapDelete("/{id}", Results<NoContent, NotFound> (string id, IOrderStore store) =>
-            store.Remove(id) ? TypedResults.NoContent() : TypedResults.NotFound());
+        group.MapDelete("/{id}", Results<NoContent, ProblemHttpResult> (string id, IOrderStore store) =>
+            store.Remove(id) ? TypedResults.NoContent() : NotFoundProblem(id))
+        .ProducesProblem(StatusCodes.Status404NotFound);
     }
+
+    // Лаба 13: 404 — той самий ProblemDetails, що й 400/409, з поясненням
+    private static ProblemHttpResult NotFoundProblem(string id) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status404NotFound,
+            title: "Замовлення не знайдено", detail: $"Замовлення {id} не існує.");
 
     // Нове замовлення-чернетка з рядками із запиту — через правила лаби 4.
     private static Order BuildOrder(string id, SaveOrderRequest request, DateTime? createdAt = null)
