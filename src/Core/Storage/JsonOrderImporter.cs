@@ -34,8 +34,8 @@ public sealed class JsonOrderImporter : IOrderImporter
     // Додаткове 1: потоковий імпорт. [EnumeratorCancellation] — токен з WithCancellation(ct) потрапить сюди.
     // Додаткове 3: progress отримує відсоток прочитаних байтів файлу.
     public async IAsyncEnumerable<Order> StreamAsync(string path,
-        [EnumeratorCancellation] CancellationToken ct = default,
-        IProgress<int>? progress = null)
+        IProgress<int>? progress = null,
+        [EnumeratorCancellation] CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
 

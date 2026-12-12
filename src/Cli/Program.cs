@@ -1,11 +1,12 @@
-﻿using Core.Abstractions;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using Cli;
+using Core.Abstractions;
 using Core.Domain;
 using Core.Dto;
 using Core.Import;
 using Core.Services;
 using Core.Storage;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 
 // Лаба 9: налаштування, експорт та імпорт колекції в JSON.
 if (args.Contains("config") || args.Contains("export") || args.Contains("import"))
@@ -52,7 +53,7 @@ if (args.Contains("--import") || args.Contains("--gen-big"))
 }
 
 // Лаба 7: звіти LINQ. Команди починаються з "report-" (не плутати з --report з лаби 6).
-if (args.Any(a => a.StartsWith("report-")))
+if (args.Any(a => a.StartsWith("report-", StringComparison.Ordinal)))
 {
     ReportsDemo.Run(new OrderService(StoreFactory.Create(args)), args);
     return 0;
@@ -156,7 +157,7 @@ bool jsonOutput = args.Contains("--json");
 bool mixedMode = args.Contains("--mixed");
 
 string? pathArgument =
-    args.FirstOrDefault(arg => !arg.StartsWith("--"));
+    args.FirstOrDefault(arg => !arg.StartsWith("--", StringComparison.Ordinal));
 
 string path = pathArgument
     ?? (mixedMode

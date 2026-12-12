@@ -84,12 +84,12 @@ public sealed class OrderService(IOrderStore store, IReadOnlyList<INotificationS
     // Не атомарний: при помилці на N-му записі попередні вже в сховищі (повторний запуск безпечний).
     // Додаткове 3: progress передається імпортеру — відсоток прочитаного файлу.
     public async Task<int> ImportStreamAsync(IOrderImporter importer, string path,
-                                             CancellationToken ct = default, IProgress<int>? progress = null)
+                                             IProgress<int>? progress = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(importer);
 
         var added = 0;
-        await foreach (var order in importer.StreamAsync(path, ct, progress))
+        await foreach (var order in importer.StreamAsync(path, progress, ct))
         {
             if (TryAddImported(order))
                 added++;

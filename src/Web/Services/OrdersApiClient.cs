@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using TarasPavliukOrderApp.Contracts;
 using Web.Contracts;
 
@@ -14,7 +13,7 @@ public sealed class OrdersApiClient(HttpClient http)
     public async Task<List<OrderModel>> ListAsync(string? search = null, string? sort = null, bool desc = false,
         CancellationToken ct = default)
     {
-        var url = "api/orders?pageSize=100";
+        var url = "api/v1/orders?pageSize=100";
         if (!string.IsNullOrWhiteSpace(search))
             url += "&search=" + Uri.EscapeDataString(search.Trim());
         if (!string.IsNullOrEmpty(sort))
@@ -29,7 +28,7 @@ public sealed class OrdersApiClient(HttpClient http)
     // Одне замовлення; 404 -> null ("немає такого", а не виняток).
     public async Task<OrderModel?> FindAsync(string id, CancellationToken ct = default)
     {
-        using var response = await http.GetAsync($"api/orders/{id}", ct);
+        using var response = await http.GetAsync($"api/v1/orders/{id}", ct);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
@@ -39,13 +38,13 @@ public sealed class OrdersApiClient(HttpClient http)
     }
 
     public Task<ApiResult> CreateAsync(OrderModel model, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, "api/orders", model.ToRequest(), ct);
+        SendAsync(HttpMethod.Post, "api/v1/orders", model.ToRequest(), ct);
 
     public Task<ApiResult> UpdateAsync(OrderModel model, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Put, $"api/orders/{model.Id}", model.ToRequest(), ct);
+        SendAsync(HttpMethod.Put, $"api/v1/orders/{model.Id}", model.ToRequest(), ct);
 
     public Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Delete, $"api/orders/{id}", null, ct);
+        SendAsync(HttpMethod.Delete, $"api/v1/orders/{id}", null, ct);
 
     // POST/PUT/DELETE і розбір відповіді: успіх, 400, 404, 409, інші коди, Api недоступний.
     private async Task<ApiResult> SendAsync(HttpMethod method, string url, SaveOrderRequest? body, CancellationToken ct)
@@ -62,7 +61,11 @@ public sealed class OrdersApiClient(HttpClient http)
                 return new ApiResult(true);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new ApiResult(false, "Замовлення не знайдено — можливо, його вже видалили.");
+            {
+                // Лаба 13: пояснення беру з ProblemDetails (detail), свій текст — запасний
+                var problem = await response.Content.ReadFromJsonAsync<ProblemResponse>(ct);
+                return new ApiResult(false, problem?.Detail ?? "Замовлення не знайдено — можливо, його вже видалили.");
+            }
 
             if (response.StatusCode == HttpStatusCode.BadRequest)
             {

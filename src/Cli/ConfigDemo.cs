@@ -2,6 +2,8 @@ using System.Text.Json;
 using Core;
 using Core.Storage;
 
+namespace Cli;
+
 // Лаба 9: показ налаштувань, експорт та імпорт усієї колекції в JSON.
 public static class ConfigDemo
 {

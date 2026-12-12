@@ -25,7 +25,7 @@ public class OrdersApiTests : IClassFixture<WebApplicationFactory<Program>>
             [new SaveOrderLineRequest("P-1", "Клавіатура", 1200m, 1)]);
 
         // Act 1: створюю замовлення
-        var postResponse = await client.PostAsJsonAsync("/api/orders", request);
+        var postResponse = await client.PostAsJsonAsync("/api/v1/orders", request);
 
         // Assert 1: 201 і є адреса нового замовлення
         Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
@@ -53,7 +53,7 @@ public class OrdersApiTests : IClassFixture<WebApplicationFactory<Program>>
         var client = _factory.CreateClient();
         var request = new SaveOrderRequest("", []);
 
-        var response = await client.PostAsJsonAsync("/api/orders", request);
+        var response = await client.PostAsJsonAsync("/api/v1/orders", request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

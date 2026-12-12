@@ -2,6 +2,22 @@
 
 Проєкт з дисципліни «Крос-платформне програмування».
 
+## Архітектура
+
+Залежності спрямовані всередину, до Core:
+```
+Core            нічого з наших проєктів не використовує (домен Order, IOrderStore, DomainException)
+Contracts       нічого не використовує (DTO HTTP-контракту: запити і відповіді Api)
+Infrastructure  -> Core                       (EF Core + SQLite: AppDbContext, міграції, EfOrderStore)
+Api             -> Core, Infrastructure, Contracts (Minimal API, мапінг, ProblemDetails, DI)
+Cli             -> Core                       (консоль; сховища в пам'яті та у файлі, БД не читає)
+Web             -> Contracts; до Api лише через HTTP (Blazor)
+Core.Tests      -> Core
+Api.Tests       -> Api
+```
+Міграції: `dotnet ef migrations add <Назва> --project src/Infrastructure --startup-project src/Api`,
+`dotnet ef database update --project src/Infrastructure --startup-project src/Api`.
+
 ## Лабораторна робота 1
 
 ### Предметна область
@@ -914,3 +930,57 @@ dotnet run --project src/Web
    - Плюси: контракт описаний один раз, розбіжність полів ламає збірку Web, а не дає порожні дані; Web надсилає рівно `SaveOrderRequest`.
    - Мінуси: Api і Web змінюються й оновлюються разом; спільні типи корисні лише .NET-клієнтам; ризик тягнути в Contracts логіку чи атрибути UI, тому модель форми й перетворення з домену лишилися у своїх проєктах.
 4. **Скасування запитів** — `Orders.razor` і `OrderEdit.razor` реалізують `IDisposable` і мають власний `CancellationTokenSource`; токен іде в `ListAsync` / `FindAsync` і далі в `HttpClient`. Вихід зі сторінки (`Dispose`) або новий пошук скасовує попередній запит. Скасування (`OperationCanceledException`) не показується як помилка, а пишеться в журнал Web: «Завантаження списку скасовано», «Завантаження замовлення … скасовано».
+
+## Лабораторна робота 13 — рефакторинг за шарами, контракти API, .editorconfig
+
+### Що зроблено
+- **Шари й залежності.** Посилання між проєктами спрямовані всередину, до Core. Схема — у розділі «Архітектура» на початку README. Core не посилається ні на EF Core, ні на Infrastructure, Api чи Web.
+- **Контракти API.**
+  - JSON явно у camelCase: `ConfigureHttpJsonOptions` з `JsonNamingPolicy.CamelCase` у `src/Api/Program.cs`.
+  - Усі помилки повертаються у форматі ProblemDetails (`application/problem+json`):
+    - 400 — помилки валідації з полем `errors` (ключі `Customer`, `Lines` …);
+    - 404 — `title` «Замовлення не знайдено» і `detail` з номером замовлення (метод `NotFoundProblem` в `OrderEndpoints.cs`);
+    - 409 — доменний виняток (`DomainExceptionHandler`);
+    - 500 — без стеку викликів.
+  - Web на 404 показує `detail` з відповіді Api.
+- **Єдиний стиль коду.**
+  - `.editorconfig` — UTF-8, LF, 4 пробіли (2 для json/yml/csproj/props), фігурні дужки завжди, file-scoped namespace, `using System…` першими.
+  - `.gitattributes` — `* text=auto eol=lf`, щоб у репозиторії були однакові кінці рядків на Windows і Linux.
+  - `Directory.Build.props` — спільні налаштування й аналізатори .NET (`AnalysisLevel` latest-recommended) для всіх проєктів.
+  - Увесь код відформатовано `dotnet format` окремим комітом, без змін логіки.
+  - Виправлено попередження аналізаторів: `CultureInfo.InvariantCulture` у `int.Parse`, `StringComparison.Ordinal` у `StartsWith`, `CancellationToken` останнім параметром, простір імен `Cli` для файлів консолі, `static readonly` для `JsonSerializerOptions`.
+- **Мертвий код.** Видалено `src/Core/EnvironmentInfo.cs` (класи `EnvironmentInfo` і `EnvironmentReport` з лаб 1–2), на які не було жодного посилання.
+
+Винятки в `.editorconfig`:
+- `src/Infrastructure/Migrations/*.cs` — згенерований код, аналізатори його не перевіряють;
+- `tests/**.cs` — дозволено підкреслення в назвах тестів (CA1707) і масиви в аргументах `Assert` (CA1861);
+- `src/Api/Program.cs` — звичайні `LogInformation` без `LoggerMessage` (CA1848, CA1873).
+
+### Перевірка
+З кореня репозиторію, Api і Web зупинені:
+```bash
+dotnet format --verify-no-changes    # код виходу 0 — код відповідає .editorconfig
+dotnet build -warnaserror            # збірка без жодного попередження
+dotnet test                          # 23 тести: Core.Tests 21, Api.Tests 2
+```
+Приклади помилок у форматі ProblemDetails:
+```bash
+curl -i -X POST http://localhost:5080/api/v1/orders -H "Content-Type: application/json" -d '{"customer":"","lines":[]}'   # 400, errors
+curl -i http://localhost:5080/api/v1/orders/nope                                                                          # 404, title і detail
+```
+
+### Версіонування API
+Усі маршрути замовлень тепер мають префікс версії: `/api/v1/orders`, `/api/v1/orders/{id}`, `/api/v1/orders/{id}/total` тощо. У розділах лаб 10–12 вони записані ще без `v1`. Старі адреси `/api/orders…` більше не працюють і повертають 404.
+
+Що буде з v1 після змін контракту:
+- **сумісні зміни** (нове необов'язкове поле у відповіді, новий маршрут) додаються прямо у v1, старі клієнти нові поля просто ігнорують;
+- **несумісні зміни** (перейменування чи видалення поля, зміна типу, інший код статусу або формат відповіді) робляться тільки в новій версії `/api/v2/...`, а v1 лишається без змін і працює далі для старих клієнтів (Web, тести);
+- v1 позначається як застаріла лише тоді, коли всі клієнти перейдуть на v2, і видаляється окремим рішенням, а не разом зі зміною контракту.
+
+### Додаткові завдання
+1. **Directory.Build.props** — у корені рішення задано спільні для всіх проєктів `LangVersion` (latest), `Nullable`, `ImplicitUsings` і `TreatWarningsAsErrors`. З файлів `.csproj` ці рядки прибрано, там лишилися тільки цільова платформа, пакети й посилання на проєкти. Будь-яке попередження тепер зупиняє збірку і без `-warnaserror`.
+2. **Тест-«вартовий» архітектури** — `tests/Core.Tests/ArchitectureTests.cs`. Тест рефлексією (`GetReferencedAssemblies`) читає, на які збірки посилається `Core.dll`, і падає, якщо серед них є `Microsoft.EntityFrameworkCore` або зовнішні шари (`Infrastructure`, `Api`, `Contracts`, `Web`).
+   ```bash
+   dotnet test tests/Core.Tests --filter ArchitectureTests
+   ```
+3. **Версіонування маршрутів** — група маршрутів у `OrderEndpoints.cs` має префікс `/api/v1/orders`, заголовок `Location` після POST теж містить `v1`. Разом з Api оновлено його клієнтів: `OrdersApiClient` у Web, `Api.Tests` і `Api.http`. Що буде з v1 після змін контракту — у розділі «Версіонування API» вище.

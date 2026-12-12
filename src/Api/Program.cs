@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using Api.Endpoints;
 using Api.Errors;
 using Api.Validation;
@@ -32,9 +33,12 @@ Directory.CreateDirectory(Path.GetDirectoryName(dbConnection.DataSource)!);   //
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(dbConnection.ConnectionString));
 builder.Services.AddScoped<IOrderStore, EfOrderStore>();
 
-// Кирилиця в JSON без \u-кодів
+// Лаба 13: імена JSON — явно camelCase; кирилиця без \u-кодів
 builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping);
+{
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    o.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+});
 
 // Лаба 12: CORS — браузерні запити дозволено лише з origin Web (Cors:WebOrigin).
 // Потрібно для WASM; Interactive Server звертається до Api з сервера Web, і CORS його не стосується

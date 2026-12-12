@@ -1,6 +1,8 @@
 using Core.Abstractions;
 using Core.Events;
 
+namespace Cli;
+
 // Одержувач: друкує сповіщення в консоль.
 public sealed class ConsoleSink : INotificationSink
 {

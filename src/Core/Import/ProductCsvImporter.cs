@@ -33,12 +33,12 @@ public static class ProductCsvImporter
                     break;
 
                 case ParseFailed failed:
-                {
-                    string message = $"рядок {number}: {failed.Reason}";
-                    errors.Add(message);
-                    onSkipped?.Invoke(message);   // повідомляємо того, хто викликав
-                    break;
-                }
+                    {
+                        string message = $"рядок {number}: {failed.Reason}";
+                        errors.Add(message);
+                        onSkipped?.Invoke(message);   // повідомляємо того, хто викликав
+                        break;
+                    }
             }
         }
 

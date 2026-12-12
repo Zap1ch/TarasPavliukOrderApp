@@ -1,6 +1,8 @@
 using Core.Abstractions;
 using Core.Events;
 
+namespace Cli;
+
 // Одержувач: дописує сповіщення у файл.
 public sealed class FileSink(string path) : INotificationSink
 {

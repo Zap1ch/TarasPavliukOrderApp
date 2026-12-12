@@ -5,6 +5,12 @@ namespace Core.Import;
 
 public static class ProductJsonImporter
 {
+    // Лаба 13 (CA1869): налаштування створюються один раз, а не на кожен виклик
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     public static ImportResult<ProductDto> Load(string path)
     {
         var errors = new List<string>();
@@ -13,13 +19,8 @@ public static class ProductJsonImporter
         {
             string json = File.ReadAllText(path);
 
-            var options = new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            };
-
             var items =
-                JsonSerializer.Deserialize<List<ProductDto>>(json, options) ?? [];
+                JsonSerializer.Deserialize<List<ProductDto>>(json, Options) ?? [];
 
             return new ImportResult<ProductDto>(items, errors);
         }
