@@ -47,6 +47,13 @@ public sealed class OrdersApiClient(HttpClient http)
     public Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Delete, $"api/orders/{id}", null, ct);
 
+    // Зміна статусу: POST /api/orders/{id}/confirm і /cancel, тіла немає
+    public Task<ApiResult> ConfirmAsync(string id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"api/orders/{id}/confirm", null, ct);
+
+    public Task<ApiResult> CancelAsync(string id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"api/orders/{id}/cancel", null, ct);
+
     // POST/PUT/DELETE і розбір відповіді: успіх, 400, 404, 409, інші коди, Api недоступний.
     private async Task<ApiResult> SendAsync(HttpMethod method, string url, SaveOrderRequest? body, CancellationToken ct)
     {
