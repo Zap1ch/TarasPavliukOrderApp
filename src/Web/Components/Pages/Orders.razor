@@ -52,6 +52,14 @@ else
                 <td>
                     <a href="@($"/orders/{order.Id}")">Редагувати</a>
                     <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(order)">Видалити</button>
+                    @if (order.Status == "Draft")
+                    {
+                        <button class="btn btn-sm btn-outline-success" @onclick="() => ConfirmAsync(order)">Підтвердити</button>
+                    }
+                    @if (order.Status != "Cancelled")
+                    {
+                        <button class="btn btn-sm btn-outline-warning" @onclick="() => CancelOrderAsync(order)">Скасувати</button>
+                    }
                 </td>
             </tr>
         }
@@ -103,6 +111,28 @@ else
         var result = await Api.DeleteAsync(order.Id);
         if (result.Ok)
             orders!.Remove(order);   // Blazor сам перемалює таблицю
+        else
+            message = result.Message;
+    }
+
+    // Підтвердити замовлення (лише чернетку) і оновити список
+    private async Task ConfirmAsync(OrderModel order)
+    {
+        message = null;
+        var result = await Api.ConfirmAsync(order.Id);
+        if (result.Ok)
+            await LoadAsync();
+        else
+            message = result.Message;   // 409 — пояснення від Api
+    }
+
+    // Скасувати замовлення (чернетку або підтверджене) і оновити список
+    private async Task CancelOrderAsync(OrderModel order)
+    {
+        message = null;
+        var result = await Api.CancelAsync(order.Id);
+        if (result.Ok)
+            await LoadAsync();
         else
             message = result.Message;
     }

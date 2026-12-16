@@ -18,7 +18,7 @@ else if (notFound)
 }
 else
 {
-    <EditForm Model="model" OnValidSubmit="SaveAsync">
+    <EditForm Model="model" OnSubmit="SaveAsync">
         <DataAnnotationsValidator />
 
         @if (message is not null)
